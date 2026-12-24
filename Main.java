@@ -1,35 +1,41 @@
 import java.util.Random;
 
 public class Main {
-    static final int SIZE = 100_000;
-    static final int THREADS = 4;
-    public static void main(String[] args) throws InterruptedException {
-        int[] numbers = new int[SIZE];
-        Random random = new Random();
-        for (int i = 0; i < SIZE; i++) numbers[i] = random.nextInt(100);
+    static int[] numbers = new int[100000];
 
+    static class SumThread extends Thread {
+        int from, to;
+        long sum;
+        SumThread(int from, int to) {
+            this.from = from;
+            this.to = to;
+        }
+        public void run() {
+            for (int i = from; i < to; i++) sum += numbers[i];
+        }
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        Random random = new Random();
+        for (int i = 0; i < numbers.length; i++) numbers[i] = random.nextInt(100);
         long start = System.nanoTime();
         long sum = 0;
-        for (int number : numbers) sum += number;
+        for (int x : numbers) sum += x;
         System.out.println("обычная сумма: " + sum);
         System.out.println("время: " + (System.nanoTime() - start) / 1000 + " мкс");
 
-        Thread[] threads = new Thread[THREADS];
-        long[] parts = new long[THREADS];
         start = System.nanoTime();
-        for (int i = 0; i < THREADS; i++) {
-            int index = i;
-            // каждый поток считает только свой кусок массива
-            int from = SIZE * i / THREADS;
-            int to = SIZE * (i + 1) / THREADS;
-            threads[i] = new Thread(() -> {
-                for (int j = from; j < to; j++) parts[index] += numbers[j];
-            });
+        SumThread[] threads = new SumThread[4];
+        int part = numbers.length / 4;
+        for (int i = 0; i < 4; i++) {
+            threads[i] = new SumThread(i * part, (i + 1) * part);
             threads[i].start();
         }
-        for (Thread thread : threads) thread.join();
         long total = 0;
-        for (long part : parts) total += part;
+        for (SumThread t : threads) {
+            t.join();
+            total += t.sum;
+        }
         System.out.println("сумма потоками: " + total);
         System.out.println("время: " + (System.nanoTime() - start) / 1000 + " мкс");
         System.out.println("суммы совпали: " + (sum == total));
